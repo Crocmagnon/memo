@@ -120,7 +120,7 @@ with no activity at all.
 - **Secrets:** common shapes (tokens, passwords, keys, credentials in URLs and command lines) are
   masked before anything reaches Claude, the notes or the browser. Best effort.
 - **Web:** strict CSP (no external resources, no framing; the page's own script runs under a
-  per-request nonce), constant-time auth, one-second penalty per failed login, timeouts.
+  per-request nonce; images only from the server itself or inline `data:`, which makes no request), constant-time auth, one-second penalty per failed login, timeouts.
 - **Files:** only `memo` writes, only under `dataDir` (mode 700). One run per day at a time
   (`~/memo/.lock-YYYY-MM-DD`); different days can run in parallel.
 
@@ -140,7 +140,8 @@ mise run screenshot -- --path /day/2026-11-26 --click '.topic summary' --width 4
 
 It builds the working tree, serves it on a free loopback port with a throwaway password over your
 real notes, and writes `results/screenshots/<name>.png`. `--selector` frames one element,
-`--viewport` limits the capture to the window, `--press` sends a key (repeatable). The image comes
+`--viewport` limits the capture to the window, `--press` sends a key (repeatable), `--html <file>`
+renders a local page instead of memo (handy for comparing design options). The image comes
 from `mcr.microsoft.com`; behind a mirror, set `PLAYWRIGHT_REGISTRY` in `mise.local.toml`.
 
 ## License

@@ -371,3 +371,11 @@ func TestRerunLimits(t *testing.T) {
 		t.Errorf("deuxième run web : %d, %d runs", code, started)
 	}
 }
+
+func TestFavicon(t *testing.T) {
+	srv := testServer(t)
+	_, body := get(t, srv, "/day/2026-11-26", "alice", "secret")
+	if !strings.Contains(body, `<link rel="icon" href="data:image/svg+xml,`) || strings.Contains(body, "ZgotmplZ") {
+		t.Error("favicon absent ou neutralisé par html/template")
+	}
+}

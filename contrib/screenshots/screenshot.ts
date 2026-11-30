@@ -3,6 +3,7 @@
 //
 //   node screenshot.ts --path /day/2026-11-26 [--width 1280] [--height 900] [--theme light|dark]
 //     [--click 'details summary']... [--press ArrowLeft]... [--selector css | --viewport] [--name x]
+//   node screenshot.ts --html board.html --name board   # a local page, no memo server
 //
 // The whole page is captured, unless --selector picks one element or --viewport limits it to the
 // window (use one of them for long transcripts).
@@ -23,6 +24,7 @@ import { chromium, type Browser } from "playwright";
 const { values: args } = parseArgs({
   options: {
     path: { type: "string", default: "/" },
+    html: { type: "string" }, // render a local HTML file instead of memo (e.g. a design board)
     width: { type: "string", default: "1280" },
     height: { type: "string", default: "900" },
     theme: { type: "string", default: "light" },
@@ -122,7 +124,7 @@ async function startBrowser(): Promise<Browser> {
 
 try {
   // Sequential: a failed build must not leave a container started behind the cleanup's back.
-  const memoPort = await startMemo();
+  const memoPort = args.html ? 0 : await startMemo();
   const browser = await startBrowser();
   const page = await browser.newPage({
     viewport: { width: Number(args.width), height: Number(args.height) },
@@ -132,7 +134,11 @@ try {
   });
   page.on("console", (m) => console.error(`console.${m.type()}: ${m.text()}`));
   page.on("pageerror", (e) => console.error(`pageerror: ${e.message}`));
-  await page.goto(`https://127.0.0.1:${memoPort}${args.path}`);
+  if (args.html) {
+    await page.setContent(readFileSync(args.html, "utf8"));
+  } else {
+    await page.goto(`https://127.0.0.1:${memoPort}${args.path}`);
+  }
   for (const selector of args.click!) {
     await page.locator(selector).first().click();
   }
