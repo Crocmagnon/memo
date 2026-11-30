@@ -52,6 +52,7 @@ Optional, in `~/.config/memo/config.json` (defaults in parentheses). `MEMO_CONFI
 memo run              # today; rerun at will, each run merges into the day's notes
 memo run yesterday
 memo run 2026-11-26
+memo run --force today   # call Claude even if nothing changed since the last run
 memo serve            # https://<host>:21760
 ```
 
@@ -70,6 +71,10 @@ A day's page reads top-down, from the gist to the details:
 - expanding a topic shows its details and links to the agent conversations behind it
   (`/thread/<id>`, the full transcript with secrets masked).
 
+The ↻ button above the notes reruns the day's synthesis in the background (`memo run --force`);
+the page shows it is in progress and reloads until it is done. Cross-site POSTs are rejected, so
+another page cannot trigger runs with your browser's credentials.
+
 Keyboard (`?` shows the help):
 
 | Keys | Action |
@@ -83,6 +88,7 @@ Keyboard (`?` shows the help):
 | `t` | today |
 | `/` | search (`Esc` to leave) |
 | `a` `p` `o` | filter: all, work, personal |
+| `r` | rerun the day's synthesis (same as the ↻ button) |
 
 ## Scheduling
 

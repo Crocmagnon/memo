@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -275,5 +276,67 @@ func TestDayShowsUpdateTime(t *testing.T) {
 	_, body := get(t, srv, "/day/2026-11-26", "alice", "secret")
 	if !strings.Contains(body, "26/11 · 17:01") || !strings.Contains(body, `datetime="2026-11-26T17:01:00&#43;01:00"`) {
 		t.Errorf("horodatage absent : %s", body)
+	}
+}
+
+func TestRerunDay(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.DataDir = t.TempDir()
+	failedAuthDelay = 0
+	var started []string
+	run := func(name string, args ...string) ([]byte, error) {
+		started = append(started, name+" "+strings.Join(args, " "))
+		return nil, nil
+	}
+	srv := httptest.NewServer(newHandler(cfg, "alice", "secret", fakeRunner(t), func(day string) error {
+		_, err := run("memo", "run", day)
+		return err
+	}))
+	defer srv.Close()
+
+	post := func(path string, header map[string]string) *http.Response {
+		req, _ := http.NewRequest("POST", srv.URL+path, nil)
+		req.SetBasicAuth("alice", "secret")
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	if resp := post("/day/2026-11-26/run?ctx=pro", map[string]string{"Sec-Fetch-Site": "cross-site"}); resp.StatusCode != http.StatusForbidden || len(started) != 0 {
+		t.Errorf("requête cross-site acceptée : %d %v", resp.StatusCode, started)
+	}
+	resp := post("/day/2026-11-26/run?ctx=pro", map[string]string{"Sec-Fetch-Site": "same-origin"})
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/day/2026-11-26?ctx=pro" {
+		t.Errorf("%d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	if len(started) != 1 || !strings.HasSuffix(started[0], "run 2026-11-26") {
+		t.Errorf("run lancé : %v", started)
+	}
+	if resp := post("/day/..%2fx/run", nil); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("date invalide : %d", resp.StatusCode)
+	}
+}
+
+func TestDayShowsRunInProgress(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.DataDir = t.TempDir()
+	f, _ := os.Create(filepath.Join(cfg.DataDir, ".lock-2026-11-26"))
+	defer f.Close()
+	syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
+	failedAuthDelay = 0
+	srv := httptest.NewServer(NewHandler(cfg, "alice", "secret", fakeRunner(t)))
+	defer srv.Close()
+	_, body := get(t, srv, "/day/2026-11-26", "alice", "secret")
+	if !strings.Contains(body, "Synthèse en cours") || !strings.Contains(body, `http-equiv="refresh"`) {
+		t.Error("run en cours non signalé")
+	}
+	_, body = get(t, srv, "/day/2026-11-25", "alice", "secret")
+	if strings.Contains(body, "Synthèse en cours") || !strings.Contains(body, `action="/day/2026-11-25/run`) {
+		t.Error("un autre jour affiche le run en cours, ou n'a pas de bouton")
 	}
 }

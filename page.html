@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>memo{{if .Date}} · {{.Date}}{{end}}</title>
+{{if .Running}}<meta http-equiv="refresh" content="10">{{end}}
 <style>
 :root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#77756f;--line:#e4e1d9;--card:#fff;--pro:#2f6fdb;--perso:#d9822b;--accent:#1d1d1b}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--muted:#9a978f;--line:#2e2d2a;--card:#1f1e1c;--pro:#6b9cf0;--perso:#eba45c;--accent:#ecebe6}}
@@ -15,7 +16,7 @@ a{color:inherit}
 header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 h1{font-size:20px;margin:0;letter-spacing:-.02em}
 h1 a{text-decoration:none}
-form{display:flex;gap:8px;flex:1;max-width:460px}
+header form{display:flex;gap:8px;flex:1;max-width:460px}
 input[type=search]{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit}
 .filters{display:flex;gap:4px}
 .filters a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-size:14px;color:var(--muted)}
@@ -51,6 +52,11 @@ input[type=search]{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--li
 .cal.kbd .mode{display:block}
 .hit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .updated{position:absolute;top:12px;right:12px;margin:0;font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.dayactions{display:flex;justify-content:flex-end;margin:0 0 12px}
+.dayactions form{margin:0}
+.dayactions button{font:inherit;font-size:13px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.dayactions button:hover,.dayactions button:focus-visible{color:var(--fg);border-color:var(--muted)}
+.running{margin:0;font-size:13px;color:var(--fg);background:var(--card);border:1px solid var(--accent);border-radius:999px;padding:4px 12px}
 .legend{display:flex;gap:12px;font-size:13px;color:var(--muted);margin-top:8px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 main{min-width:0}
@@ -128,6 +134,10 @@ main{min-width:0}
     <p class="empty">{{len .Hits}} résultat{{if ne (len .Hits) 1}}s{{end}} pour « {{.Query}} »</p>
     {{range .Hits}}<a class="hit" href="/day/{{.Date}}?ctx={{$.Ctx}}#{{.Ctx}}"><b>{{.Date}}</b><span class="tag {{.Ctx}}">{{.Ctx}}</span><p>{{.Snippet}}</p></a>{{end}}
   {{else if .Date}}
+    <div class="dayactions">
+      {{if .Running}}<p class="running" role="status">Synthèse en cours… la page se recharge toute seule.</p>
+      {{else}}<form method="post" action="/day/{{.Date}}/run?ctx={{.Ctx}}"><button type="submit" title="Relancer la synthèse de ce jour (raccourci r)">↻ Relancer la synthèse</button></form>{{end}}
+    </div>
     {{range .Notes}}<article class="note {{.Ctx}}" id="{{.Ctx}}">
       <h1>{{.Title}}</h1>
       {{if not .Updated.IsZero}}<p class="updated"><time datetime="{{.Updated.Format "2006-01-02T15:04:05-07:00"}}" title="Dernière mise à jour">{{.Updated.Format "02/01 · 15:04"}}</time></p>{{end}}
@@ -164,6 +174,7 @@ main{min-width:0}
     <dt>t</dt><dd>aujourd'hui</dd>
     <dt>/</dt><dd>rechercher (Échap pour sortir)</dd>
     <dt>a p o</dt><dd>filtre Tout, Pro, Perso</dd>
+    <dt>r</dt><dd>relancer la synthèse du jour</dd>
     <dt>?</dt><dd>cette aide (Échap pour fermer)</dd>
   </dl>
 </dialog>
@@ -230,6 +241,7 @@ main{min-width:0}
       all.forEach((d) => { d.open = open; });
     },
     "?": () => (help.open ? help.close() : help.showModal()),
+    r: () => document.querySelector(".dayactions form")?.requestSubmit(),
   };
   const calendarKeys = {
     ArrowLeft: () => shiftDay(-1), ArrowRight: () => shiftDay(1),

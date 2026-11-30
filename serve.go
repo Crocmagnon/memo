@@ -17,12 +17,14 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -78,6 +80,7 @@ type view struct {
 	Hits                                            []hit
 	Searched                                        bool
 	Thread                                          *thread
+	Running                                         bool   // a run holds the day's lock
 	Nonce                                           string // CSP nonce of the page's own script
 }
 
@@ -123,6 +126,41 @@ func Serve(cfg Config, authPath string) error {
 }
 
 func NewHandler(cfg Config, user, pass string, run Runner) http.Handler {
+	return newHandler(cfg, user, pass, run, startRun)
+}
+
+// startRun launches `memo run --force <day>` as its own process: the request returns at once, and the
+// per-day lock keeps it from overlapping a cron run.
+func startRun(day string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(exe, "run", "--force", day)
+	cmd.Stdout, cmd.Stderr = log.Writer(), log.Writer()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // survives a server restart
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }() // reap it
+	return nil
+}
+
+// running tells whether a run currently holds the day's lock.
+func running(dataDir string, day time.Time) bool {
+	f, err := os.Open(filepath.Join(dataDir, ".lock-"+day.Format("2006-01-02")))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return true
+	}
+	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+	return false
+}
+
+func newHandler(cfg Config, user, pass string, run Runner, start func(day string) error) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		month := r.URL.Query().Get("month")
@@ -144,6 +182,7 @@ func NewHandler(cfg Config, user, pass string, run Runner) http.Handler {
 			return
 		}
 		v, _ := baseView(cfg, r, day.Format("2006-01"), day.Format("2006-01-02"))
+		v.Running = running(cfg.DataDir, day)
 		for _, ctx := range selected(v.Ctx) {
 			b, err := os.ReadFile(DayPath(cfg.DataDir, day, ctx))
 			if err != nil {
@@ -197,7 +236,26 @@ func NewHandler(cfg Config, user, pass string, run Runner) http.Handler {
 		v.Thread = t
 		render(w, r, v)
 	})
-	return basicAuth(user, pass, mux)
+	mux.HandleFunc("POST /day/{date}/run", func(w http.ResponseWriter, r *http.Request) {
+		day, err := time.ParseInLocation("2006-01-02", r.PathValue("date"), Paris)
+		if err != nil {
+			http.Error(w, "date invalide", http.StatusBadRequest)
+			return
+		}
+		date := day.Format("2006-01-02")
+		if !running(cfg.DataDir, day) {
+			if err := start(date); err != nil {
+				log.Printf("lancement du run %s : %v", date, err)
+				http.Error(w, "lancement du run impossible", http.StatusInternalServerError)
+				return
+			}
+			log.Printf("run %s lancé depuis la page", date)
+		}
+		http.Redirect(w, r, "/day/"+date+"?ctx="+ctxParam(r), http.StatusSeeOther)
+	})
+	// Rejects cross-site POSTs (Sec-Fetch-Site / Origin): basic auth alone would let any page the
+	// browser visits spend the user's Claude quota.
+	return basicAuth(user, pass, http.NewCrossOriginProtection().Handler(mux))
 }
 
 var orderedListMarker = regexp.MustCompile(`^\d+[.)]`)

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const usage = "usage: memo run [today|yesterday|AAAA-MM-JJ] | memo serve"
+const usage = "usage: memo run [--force] [today|yesterday|AAAA-MM-JJ] | memo serve"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -27,13 +27,22 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "run":
+		args := os.Args[2:]
+		force := len(args) > 0 && args[0] == "--force"
+		if force {
+			args = args[1:]
+		}
 		arg := "today"
-		if len(os.Args) > 2 {
-			arg = os.Args[2]
+		if len(args) > 0 {
+			arg = args[0]
 		}
 		day, err := ParseDay(arg, time.Now())
 		if err != nil {
 			log.Fatal(err)
+		}
+		if force {
+			// Forget the last digest so claude runs even when nothing changed.
+			_ = os.Remove(filepath.Join(cfg.DataDir, ".digest-"+day.Format("2006-01-02")))
 		}
 		if err := Run(cfg, day, execRunner, askClaude); err != nil {
 			log.Fatal(err)
