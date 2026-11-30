@@ -1,0 +1,4 @@
+[tasks.screenshot]
+description = "Screenshot memo's web UI with a headless Chromium in docker (see contrib/screenshots/screenshot.ts)"
+dir = "{{config_root}}/contrib/screenshots"
+run = "test node_modules -nt package-lock.json || npm ci && node screenshot.ts"

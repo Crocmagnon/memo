@@ -1,0 +1,7 @@
+{"kind":"session","harness":"claude-code","atuin_id":"aaa1"}
+{"kind":"message","role":"user","timestamp":"2026-11-25T20:00:00+00:00","content":[{"type":"text","text":"question de la veille"}]}
+{"kind":"message","role":"attachment","timestamp":"2026-11-25T23:30:00+00:00","content":[]}
+{"kind":"message","role":"user","timestamp":"2026-11-25T23:30:00+00:00","content":[{"type":"text","text":"juste après minuit à Paris, token=abc123secret"}]}
+{"kind":"message","role":"assistant","timestamp":"2026-11-25T23:31:00+00:00","content":[{"type":"thinking","text":"Reasoning"},{"type":"tool_call","name":"Bash","input":"{}"}]}
+{"kind":"message","role":"tool","timestamp":"2026-11-25T23:31:01+00:00","content":[{"type":"tool_result","content":"sortie outil"}]}
+{"kind":"message","role":"assistant","timestamp":"2026-11-26T09:00:00+00:00","content":[{"type":"text","text":"c'est corrigé"}]}

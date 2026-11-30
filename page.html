@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>memo{{if .Date}} · {{.Date}}{{end}}</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#77756f;--line:#e4e1d9;--card:#fff;--pro:#2f6fdb;--perso:#d9822b;--accent:#1d1d1b}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--muted:#9a978f;--line:#2e2d2a;--card:#1f1e1c;--pro:#6b9cf0;--perso:#eba45c;--accent:#ecebe6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:24px;grid-template-columns:320px 1fr}
+@media (max-width:800px){.wrap{grid-template-columns:1fr}}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0;letter-spacing:-.02em}
+h1 a{text-decoration:none}
+form{display:flex;gap:8px;flex:1;max-width:460px}
+input[type=search]{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit}
+.filters{display:flex;gap:4px}
+.filters a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-size:14px;color:var(--muted)}
+.filters a.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.cal{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;align-self:start}
+.cal nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.cal nav a{text-decoration:none;padding:4px 10px;border-radius:6px}
+.cal nav a:hover{background:var(--line)}
+.cal nav strong{text-transform:capitalize}
+.cal table{width:100%;border-collapse:collapse;table-layout:fixed}
+.cal th{font-size:12px;color:var(--muted);font-weight:500;padding:4px 0}
+.cal td{padding:2px;text-align:center}
+.day{display:block;padding:6px 0 10px;border-radius:8px;text-decoration:none;position:relative;font-variant-numeric:tabular-nums}
+.day:hover{background:var(--line)}
+.day.today{font-weight:700}
+.day.sel{outline:2px solid var(--accent)}
+.day.has-pro::after,.day.has-perso::before{content:"";position:absolute;bottom:4px;width:6px;height:6px;border-radius:50%}
+.day.has-pro::after{left:calc(50% - 7px);background:var(--pro)}
+.day.has-perso::before{left:calc(50% + 1px);background:var(--perso)}
+.day.has-pro:not(.has-perso)::after{left:calc(50% - 3px)}
+.day.has-perso:not(.has-pro)::before{left:calc(50% - 3px)}
+.keys{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.5}
+.topic>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+#help{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:16px 24px;max-width:420px}
+#help::backdrop{background:rgb(0 0 0/.35)}
+#help h2{font-size:16px;margin:0 0 12px}
+#help dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:14px}
+#help dt{font-family:ui-monospace,monospace;color:var(--muted)}
+#help dd{margin:0}
+.cal.kbd{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.cal .mode{display:none;font-size:12px;font-weight:600;margin:0 0 6px;color:var(--accent)}
+.cal .mode span{font-weight:400;color:var(--muted)}
+.cal.kbd .mode{display:block}
+.hit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.updated{position:absolute;top:12px;right:12px;margin:0;font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.legend{display:flex;gap:12px;font-size:13px;color:var(--muted);margin-top:8px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+main{min-width:0}
+.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pro);border-radius:12px;padding:4px 20px 12px;margin-bottom:16px;overflow-wrap:anywhere;position:relative}
+.note.perso{border-left-color:var(--perso)}
+.note h1{font-size:22px;margin:16px 0 8px;padding-right:96px}
+.note h2{font-size:17px;margin:20px 0 6px}
+.note h3{font-size:15px;margin:14px 0 4px}
+.note code{font-size:.9em;background:var(--line);padding:1px 4px;border-radius:4px}
+.note ul{padding-left:20px}
+.empty{color:var(--muted)}
+.intro{font-size:17px}
+.topic{border-top:1px solid var(--line);padding:10px 0}
+.topic summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:16px 1fr;column-gap:6px}
+.topic summary::-webkit-details-marker{display:none}
+.topic summary::before{content:"›";color:var(--muted);transition:transform .15s;grid-row:1;align-self:start;display:inline-flex;align-items:center;justify-content:center;width:16px;height:1.55em;transform-origin:center}
+.topic[open]>summary::before{transform:rotate(90deg)}
+.topic .t,.topic .s{grid-column:2}
+.topic .t{font-weight:600}
+.topic .s{color:var(--muted)}
+.topic .s p{margin:2px 0 0}
+.topic .rest{padding:4px 0 4px 22px}
+.topic.sub{padding:8px 0}
+.topic.sub:first-child{border-top:0}
+.topic.sub .t{font-weight:500}
+.meta{color:var(--muted);font-size:14px}
+.msg{padding:10px 14px;border-radius:10px;margin:10px 0;background:var(--bg)}
+.msg.user{border-left:3px solid var(--accent)}
+.msg .who{font-size:12px;color:var(--muted)}
+.msg pre{overflow-x:auto}
+.note table{border-collapse:collapse;display:block;overflow-x:auto;font-size:14px;margin:8px 0}
+.note th,.note td{border:1px solid var(--line);padding:4px 10px;text-align:left}
+.note th{background:var(--bg);font-weight:600}
+.msg h1,.msg h2,.msg h3,.msg h4{font-size:16px;font-weight:600;margin:14px 0 6px}
+.hit{display:block;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-decoration:none;margin-bottom:8px}
+.hit:hover{border-color:var(--muted)}
+.hit b{font-variant-numeric:tabular-nums}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px;color:#fff;margin-left:6px}
+.tag.pro{background:var(--pro)}.tag.perso{background:var(--perso)}
+.hit p{margin:4px 0 0;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body data-date="{{.Date}}" data-ctx="{{.Ctx}}" data-prev="{{.Prev}}" data-next="{{.Next}}">
+<div class="wrap">
+<header>
+  <h1><a href="/?ctx={{.Ctx}}">memo</a></h1>
+  <form action="/search" method="get">
+    <input type="search" name="q" value="{{.Query}}" placeholder="Rechercher…" aria-label="Rechercher">
+    <input type="hidden" name="ctx" value="{{.Ctx}}">
+  </form>
+  <div class="filters">
+    {{$q := .Query}}{{$d := .Date}}{{$m := .Month}}{{$c := .Ctx}}
+    <a href="{{if $q}}/search?q={{$q}}&ctx=all{{else if $d}}/day/{{$d}}?ctx=all{{else}}/?month={{$m}}&ctx=all{{end}}" class="{{if eq $c "all"}}on{{end}}">Tout</a>
+    <a href="{{if $q}}/search?q={{$q}}&ctx=pro{{else if $d}}/day/{{$d}}?ctx=pro{{else}}/?month={{$m}}&ctx=pro{{end}}" class="{{if eq $c "pro"}}on{{end}}">Pro</a>
+    <a href="{{if $q}}/search?q={{$q}}&ctx=perso{{else if $d}}/day/{{$d}}?ctx=perso{{else}}/?month={{$m}}&ctx=perso{{end}}" class="{{if eq $c "perso"}}on{{end}}">Perso</a>
+  </div>
+</header>
+<aside class="cal">
+  <p class="mode">Mode calendrier <span>· Entrée ou Échap pour sortir</span></p>
+  <nav>
+    <a href="/?month={{.Prev}}&ctx={{.Ctx}}" aria-label="Mois précédent">‹</a>
+    <strong>{{.MonthLabel}}</strong>
+    <a href="/?month={{.Next}}&ctx={{.Ctx}}" aria-label="Mois suivant">›</a>
+  </nav>
+  <table>
+    <tr><th>lu</th><th>ma</th><th>me</th><th>je</th><th>ve</th><th>sa</th><th>di</th></tr>
+    {{range .Weeks}}<tr>{{range .}}<td>{{if .Day}}<a href="{{.Href}}" class="{{.Class}}{{if .Today}} today{{end}}{{if .Selected}} sel{{end}}">{{.Day}}</a>{{end}}</td>{{end}}</tr>
+    {{end}}
+  </table>
+  <p class="keys">? raccourcis clavier</p>
+  <div class="legend"><span><span class="dot" style="background:var(--pro)"></span>pro</span><span><span class="dot" style="background:var(--perso)"></span>perso</span></div>
+</aside>
+<main>
+  {{if .Searched}}
+    <p class="empty">{{len .Hits}} résultat{{if ne (len .Hits) 1}}s{{end}} pour « {{.Query}} »</p>
+    {{range .Hits}}<a class="hit" href="/day/{{.Date}}?ctx={{$.Ctx}}#{{.Ctx}}"><b>{{.Date}}</b><span class="tag {{.Ctx}}">{{.Ctx}}</span><p>{{.Snippet}}</p></a>{{end}}
+  {{else if .Date}}
+    {{range .Notes}}<article class="note {{.Ctx}}" id="{{.Ctx}}">
+      <h1>{{.Title}}</h1>
+      {{if not .Updated.IsZero}}<p class="updated"><time datetime="{{.Updated.Format "2006-01-02T15:04:05-07:00"}}" title="Dernière mise à jour">{{.Updated.Format "02/01 · 15:04"}}</time></p>{{end}}
+      <div class="intro">{{.Intro}}</div>
+      {{range .Topics}}<details class="topic">
+        <summary><span class="t">{{.Title}}</span><span class="s">{{.Summary}}</span></summary>
+        <div class="rest">{{.Rest}}
+          {{range .Subs}}<details class="topic sub">
+            <summary><span class="t">{{.Title}}</span><span class="s">{{.Summary}}</span></summary>
+            <div class="rest">{{.Rest}}</div>
+          </details>{{end}}
+        </div>
+      </details>{{end}}
+    </article>{{else}}<p class="empty">Rien de noté le {{.Date}}.</p>{{end}}
+  {{else if .Thread}}{{with .Thread}}
+    <article class="note thread">
+      <h1>{{.Title}}</h1>
+      <p class="meta">{{.Host}} · {{.Harness}} · <code>{{.Cwd}}</code></p>
+      {{range .Messages}}<div class="msg {{.Role}}"><div class="who">{{if eq .Role "user"}}Moi{{else}}Agent{{end}} · {{.At.Format "02/01 15:04"}}</div>{{.HTML}}</div>{{end}}
+    </article>{{end}}
+  {{else}}
+    <p class="empty">Choisis un jour.</p>
+  {{end}}
+</main>
+<dialog id="help" aria-label="Raccourcis clavier">
+  <h2>Raccourcis clavier</h2>
+  <dl>
+    <dt>↑ ↓ j k</dt><dd>entrée ou résultat suivant, précédent</dd>
+    <dt>→ l Entrée</dt><dd>déplier le sujet, ouvrir le résultat</dd>
+    <dt>← h</dt><dd>replier, ou remonter au projet</dd>
+    <dt>e</dt><dd>tout déplier ou tout replier</dd>
+    <dt>c</dt><dd>mode calendrier : ← → jour, ↑ ↓ semaine (c, Entrée ou Échap pour sortir)</dd>
+    <dt>[ ]</dt><dd>mois précédent, suivant</dd>
+    <dt>t</dt><dd>aujourd'hui</dd>
+    <dt>/</dt><dd>rechercher (Échap pour sortir)</dd>
+    <dt>a p o</dt><dd>filtre Tout, Pro, Perso</dd>
+    <dt>?</dt><dd>cette aide (Échap pour fermer)</dd>
+  </dl>
+</dialog>
+</div>
+<script nonce="{{.Nonce}}">
+(() => {
+  const b = document.body.dataset;
+  const cal = document.querySelector(".cal");
+  const help = document.getElementById("help");
+  // Calendar mode survives the page loads it triggers; storage may be unavailable.
+  const store = {
+    get: () => { try { return sessionStorage.getItem("memo-cal") === "1"; } catch { return false; } },
+    set: (on) => { try { on ? sessionStorage.setItem("memo-cal", "1") : sessionStorage.removeItem("memo-cal"); } catch {} },
+  };
+  const setCal = (on) => { store.set(on); cal.classList.toggle("kbd", on); };
+  setCal(store.get());
+
+  const go = (path) => { location.href = path + (path.includes("?") ? "&" : "?") + "ctx=" + b.ctx; };
+  const shiftDay = (days) => {
+    const d = new Date((b.date || new Date().toISOString().slice(0, 10)) + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    go("/day/" + d.toISOString().slice(0, 10));
+  };
+  const setCtx = (ctx) => {
+    const u = new URL(location.href);
+    u.searchParams.set("ctx", ctx);
+    location.href = u.toString();
+  };
+
+  // Entries: search results on a search page, otherwise the visible topics.
+  const entries = () => {
+    const hits = [...document.querySelectorAll("a.hit")];
+    if (hits.length) return hits;
+    return [...document.querySelectorAll(".topic > summary")]
+      .filter((s) => !s.parentElement.parentElement.closest("details:not([open])"));
+  };
+  const move = (step) => {
+    const all = entries();
+    const i = all.indexOf(document.activeElement);
+    const next = all[i < 0 ? (step > 0 ? 0 : all.length - 1) : Math.min(all.length - 1, Math.max(0, i + step))];
+    if (next) { next.focus(); next.scrollIntoView({ block: "nearest" }); }
+  };
+  const topic = () => document.activeElement?.closest("details.topic");
+  const unfold = () => {
+    const d = topic();
+    if (d && !d.open) d.open = true;
+    else if (d) move(1);
+  };
+  const fold = () => {
+    const d = topic();
+    if (d?.open) d.open = false;
+    else d?.parentElement.closest("details.topic")?.querySelector(":scope > summary").focus();
+  };
+
+  const common = {
+    c: () => setCal(!cal.classList.contains("kbd")),
+    "[": () => go("/?month=" + b.prev), "]": () => go("/?month=" + b.next),
+    t: () => { location.href = "/?ctx=" + b.ctx; },
+    "/": () => document.querySelector("input[type=search]").focus(),
+    a: () => setCtx("all"), p: () => setCtx("pro"), o: () => setCtx("perso"),
+    e: () => {
+      const all = [...document.querySelectorAll("details.topic")];
+      const open = !all.every((d) => d.open);
+      all.forEach((d) => { d.open = open; });
+    },
+    "?": () => (help.open ? help.close() : help.showModal()),
+  };
+  const calendarKeys = {
+    ArrowLeft: () => shiftDay(-1), ArrowRight: () => shiftDay(1),
+    ArrowUp: () => shiftDay(-7), ArrowDown: () => shiftDay(7),
+    Escape: () => setCal(false), Enter: () => setCal(false),
+  };
+  const entryKeys = {
+    ArrowDown: () => move(1), ArrowUp: () => move(-1), j: () => move(1), k: () => move(-1),
+    ArrowRight: unfold, l: unfold, ArrowLeft: fold, h: fold,
+  };
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest("input, textarea")) {
+      if (e.key === "Escape") e.target.blur();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (help.open && e.key !== "?") return;
+    const f = (cal.classList.contains("kbd") ? calendarKeys : entryKeys)[e.key] || common[e.key];
+    if (f) { e.preventDefault(); f(); }
+  });
+})();
+</script>
+</body>
+</html>
