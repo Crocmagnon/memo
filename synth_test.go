@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -154,5 +155,24 @@ func TestRunSkipsUnchangedDigest(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Errorf("claude appelé %d fois pour un digest inchangé", calls)
+	}
+}
+
+func TestRunSkipsEmptyDay(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.DataDir = t.TempDir()
+	day, _ := ParseDay("2026-11-26", time.Now())
+	empty := func(name string, args ...string) ([]byte, error) {
+		if name == "atuin" && args[0] == "search" {
+			return nil, &exec.ExitError{ProcessState: exitStatus1(t)}
+		}
+		return nil, nil // no thread, no commit
+	}
+	ask := func(string, string) ([]byte, error) {
+		t.Error("claude appelé pour une journée vide")
+		return nil, nil
+	}
+	if err := Run(cfg, day, empty, ask); err != nil {
+		t.Fatal(err)
 	}
 }

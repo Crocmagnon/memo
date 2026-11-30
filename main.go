@@ -6,6 +6,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"time"
 )
 
@@ -28,9 +30,28 @@ func main() {
 	switch os.Args[1] {
 	case "run":
 		args := os.Args[2:]
-		force := len(args) > 0 && args[0] == "--force"
-		if force {
+		force, web := false, false
+		for len(args) > 0 && strings.HasPrefix(args[0], "--") {
+			switch args[0] {
+			case "--force":
+				force = true
+			case "--web": // started from the page: forced, and one at a time across days
+				force, web = true, true
+			default:
+				fmt.Fprintln(os.Stderr, usage)
+				os.Exit(2)
+			}
 			args = args[1:]
+		}
+		if web {
+			lock, err := os.OpenFile(filepath.Join(cfg.DataDir, ".lock-web"), os.O_CREATE|os.O_RDWR, 0o600)
+			if err != nil {
+				log.Fatal(err)
+			}
+			defer lock.Close()
+			if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+				log.Fatal("une synthèse lancée depuis la page est déjà en cours")
+			}
 		}
 		arg := "today"
 		if len(args) > 0 {

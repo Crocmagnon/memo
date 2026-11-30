@@ -129,14 +129,14 @@ func NewHandler(cfg Config, user, pass string, run Runner) http.Handler {
 	return newHandler(cfg, user, pass, run, startRun)
 }
 
-// startRun launches `memo run --force <day>` as its own process: the request returns at once, and the
+// startRun launches `memo run --web <day>` as its own process: the request returns at once, and the
 // per-day lock keeps it from overlapping a cron run.
 func startRun(day string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(exe, "run", "--force", day)
+	cmd := exec.Command(exe, "run", "--web", day)
 	cmd.Stdout, cmd.Stderr = log.Writer(), log.Writer()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // survives a server restart
 	if err := cmd.Start(); err != nil {
@@ -148,7 +148,12 @@ func startRun(day string) error {
 
 // running tells whether a run currently holds the day's lock.
 func running(dataDir string, day time.Time) bool {
-	f, err := os.Open(filepath.Join(dataDir, ".lock-"+day.Format("2006-01-02")))
+	return locked(filepath.Join(dataDir, ".lock-"+day.Format("2006-01-02")))
+}
+
+// locked tells whether some process holds the flock on path.
+func locked(path string) bool {
+	f, err := os.Open(path)
 	if err != nil {
 		return false
 	}
@@ -242,7 +247,16 @@ func newHandler(cfg Config, user, pass string, run Runner, start func(day string
 			http.Error(w, "date invalide", http.StatusBadRequest)
 			return
 		}
+		if day.After(time.Now().In(Paris)) {
+			http.Error(w, "pas de synthèse pour un jour à venir", http.StatusBadRequest)
+			return
+		}
 		date := day.Format("2006-01-02")
+		if !running(cfg.DataDir, day) && locked(filepath.Join(cfg.DataDir, ".lock-web")) {
+			// One web-started run at a time, whatever the day: a page cannot fan out paid runs.
+			http.Error(w, "une synthèse lancée depuis la page est déjà en cours, réessaie dans une minute", http.StatusConflict)
+			return
+		}
 		if !running(cfg.DataDir, day) {
 			if err := start(date); err != nil {
 				log.Printf("lancement du run %s : %v", date, err)

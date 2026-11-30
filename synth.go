@@ -136,6 +136,10 @@ func Run(cfg Config, day time.Time, run Runner, ask Asker) error {
 
 	// Hourly runs: when nothing happened since the last successful run, don't pay for claude again.
 	// The prompt template is hashed too, so a new note format reruns.
+	if len(d.Conversations) == 0 && len(d.Shell) == 0 && len(d.Commits) == 0 {
+		log.Printf("aucune activité ce jour-là, claude n'est pas appelé")
+		return nil
+	}
 	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(BuildPrompt(cfg, day, digest, "", ""))))
 	sumPath := filepath.Join(cfg.DataDir, ".digest-"+day.Format("2006-01-02"))
 	if prev, err := os.ReadFile(sumPath); err == nil && string(prev) == sum {

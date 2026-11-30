@@ -340,3 +340,34 @@ func TestDayShowsRunInProgress(t *testing.T) {
 		t.Error("un autre jour affiche le run en cours, ou n'a pas de bouton")
 	}
 }
+
+func TestRerunLimits(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.DataDir = t.TempDir()
+	failedAuthDelay = 0
+	started := 0
+	srv := httptest.NewServer(newHandler(cfg, "alice", "secret", fakeRunner(t), func(string) error { started++; return nil }))
+	defer srv.Close()
+	post := func(path string) int {
+		req, _ := http.NewRequest("POST", srv.URL+path, nil)
+		req.SetBasicAuth("alice", "secret")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	future := time.Now().In(Paris).AddDate(0, 0, 2).Format("2006-01-02")
+	if code := post("/day/" + future + "/run"); code != http.StatusBadRequest || started != 0 {
+		t.Errorf("date future : %d, %d runs", code, started)
+	}
+	// A web-started run on another day holds the global web lock.
+	f, _ := os.Create(filepath.Join(cfg.DataDir, ".lock-web"))
+	defer f.Close()
+	syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
+	if code := post("/day/2026-11-20/run"); code != http.StatusConflict || started != 0 {
+		t.Errorf("deuxième run web : %d, %d runs", code, started)
+	}
+}

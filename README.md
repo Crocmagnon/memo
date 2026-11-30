@@ -52,7 +52,7 @@ Optional, in `~/.config/memo/config.json` (defaults in parentheses). `MEMO_CONFI
 memo run              # today; rerun at will, each run merges into the day's notes
 memo run yesterday
 memo run 2026-11-26
-memo run --force today   # call Claude even if nothing changed since the last run
+memo run --force today   # call Claude even if nothing changed since the last run (not on an empty day)
 memo serve            # https://<host>:21760
 ```
 
@@ -71,9 +71,10 @@ A day's page reads top-down, from the gist to the details:
 - expanding a topic shows its details and links to the agent conversations behind it
   (`/thread/<id>`, the full transcript with secrets masked).
 
-The ↻ button above the notes reruns the day's synthesis in the background (`memo run --force`);
-the page shows it is in progress and reloads until it is done. Cross-site POSTs are rejected, so
-another page cannot trigger runs with your browser's credentials.
+The ↻ button above the notes reruns the day's synthesis in the background (`memo run --web`, a
+forced run); the page shows it is in progress and reloads until it is done. Cross-site POSTs are
+rejected, so another page cannot trigger runs with your browser's credentials; future dates are
+refused, and only one run started from the page can be in progress at a time.
 
 Keyboard (`?` shows the help):
 
@@ -105,7 +106,8 @@ Cron hours follow the machine clock, assumed to be UTC here. The nightly run at 
 the previous day. On weekdays, an hourly run from 9:00 to 18:00 local time keeps today's notes
 current. Many crons, Debian's among them, ignore `CRON_TZ`, so the line fires from 07:00 to 17:00 UTC
 and keeps only the wanted local hours, in summer and winter alike; adapt the timezone and hours to
-yours. A run whose digest hasn't changed since the last successful one doesn't call Claude.
+yours. A run whose digest hasn't changed since the last successful one doesn't call Claude, nor does a day
+with no activity at all.
 
 ## Security
 
