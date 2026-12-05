@@ -90,6 +90,12 @@ func TestRedactHidesSecret(t *testing.T) {
 		{"escaped crlf", "printf 'a\\r\\nAuthorization: Basic S3cr3t\\r\\n'"},
 		{"heredoc", "cat <<EOF\nAuthorization: Basic S3cr3t\nEOF"},
 		{"wget escaped", `wget --header=Authorization:\ Bearer\ S3cr3t https://x`},
+		{"bearer in a custom header", `curl -H "X-Auth: Bearer S3cr3tS3cr3t" https://x`},
+		{"bearer in a pipeline", `echo bearer S3cr3tS3cr3t | wc`},
+		{"quoted authorization basic", `curl -H "Authorization: Basic S3cr3t" https://x`},
+		{"backslash first in a value", `export PGPASSWORD=\!S3cr3tPass`},
+		{"backslash inside a value", `export DB_PASSWORD=Hunter\!S3cr3t`},
+		{"escaped dollar in a value", `mysql_pwd=abc\$S3cr3t`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

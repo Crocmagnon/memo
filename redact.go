@@ -18,7 +18,7 @@ var (
 	authSplit = regexp.MustCompile(`(?i)(authorization["']?\s*[:=]\s*["']?(?:basic|bearer|token|digest|negotiate|ntlm)[ \t]*\n\s*)([^\s"']+)`)
 	// Key names: a secret word as the key or its suffix (DB_PASS, PGPASSWORD, consumer_key), not a word
 	// merely containing it (bypass, keyboard). Letters before the word are allowed for the long ones only.
-	keyValue    = regexp.MustCompile(`(?i)((?:^|[^a-z0-9])(?:[a-z0-9]*(?:password|passwd|secret|token)|(?:[a-z0-9]+[_-])*(?:pass|pwd|key|api[_-]?key))(?:[_-][a-z0-9]+)*(?:\\?["'])?\s*[=:]\s*(?:\\?["'])?)([^\s"'\\]+)`)
+	keyValue    = regexp.MustCompile(`(?i)((?:^|[^a-z0-9])(?:[a-z0-9]*(?:password|passwd|secret|token)|(?:[a-z0-9]+[_-])*(?:pass|pwd|key|api[_-]?key))(?:[_-][a-z0-9]+)*(?:\\?["'])?\s*[=:]\s*(?:\\?["'])?)((?:\\[^"']|[^\s"'\\])+)`)
 	mysqlPass   = regexp.MustCompile(`(\bmysql\b[^\n]*?\s-p)[^\s]+`)
 	loginPass   = regexp.MustCompile(`(\b(?:sshpass|(?:docker|podman|helm)(?:\s+registry)?\s+login)\b[^\n]*?\s(?:-p|--password)\s+)([^\s]+)`)
 	passwordArg = regexp.MustCompile(`(\s--password[= ])([^\s]+)`)
