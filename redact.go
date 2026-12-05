@@ -10,16 +10,21 @@ const masked = "[masqué]"
 
 // ponytail: best-effort regexes; a secret in an unusual shape still goes through.
 var (
-	authHeader = regexp.MustCompile(`(?i)(authorization:\s*)[^"'\n]+`)
+	// Authorization header in a command, JSON or code: the value runs to the closing quote or the end
+	// of the line. A quote does not end it when escaped, or followed by a word character (shell
+	// concatenation, token="x") or a "+" (Python concatenation).
+	authHeader = regexp.MustCompile(`(?i)(authorization\\?["']?\s*[:=]\s*(?:\\?["'])?)((?:\\.|[^"'\n\\]|["']\s*\+\s*["']|["'][^\s"'}])+)`)
+	// Scheme alone at the end of a line, the token on the next one.
+	authSplit = regexp.MustCompile(`(?i)(authorization["']?\s*[:=]\s*["']?(?:basic|bearer|token|digest|negotiate|ntlm)[ \t]*\n\s*)([^\s"']+)`)
 	// Key names: a secret word as the key or its suffix (DB_PASS, PGPASSWORD, consumer_key), not a word
 	// merely containing it (bypass, keyboard). Letters before the word are allowed for the long ones only.
-	keyValue    = regexp.MustCompile(`(?i)((?:^|[^a-z0-9])(?:[a-z0-9]*(?:password|passwd|secret|token)|(?:[a-z0-9]+[_-])*(?:pass|pwd|key|api[_-]?key))(?:[_-][a-z0-9]+)*["']?\s*[=:]\s*["']?)([^\s"']+)`)
+	keyValue    = regexp.MustCompile(`(?i)((?:^|[^a-z0-9])(?:[a-z0-9]*(?:password|passwd|secret|token)|(?:[a-z0-9]+[_-])*(?:pass|pwd|key|api[_-]?key))(?:[_-][a-z0-9]+)*(?:\\?["'])?\s*[=:]\s*(?:\\?["'])?)((?:\\[^"']|[^\s"'\\])+)`)
 	mysqlPass   = regexp.MustCompile(`(\bmysql\b[^\n]*?\s-p)[^\s]+`)
 	loginPass   = regexp.MustCompile(`(\b(?:sshpass|(?:docker|podman|helm)(?:\s+registry)?\s+login)\b[^\n]*?\s(?:-p|--password)\s+)([^\s]+)`)
 	passwordArg = regexp.MustCompile(`(\s--password[= ])([^\s]+)`)
 	userPass    = regexp.MustCompile(`(\s-u\s+[^\s:]+:)([^\s]+)`)
 	urlCreds    = regexp.MustCompile(`(://[^/\s:@]+:)[^/\s@]+@`)
-	bearer      = regexp.MustCompile(`(?i)(\bbearer\s+)([A-Za-z0-9._~+/-]{8,}=*)`)
+	bearer      = regexp.MustCompile(`(?i)(\bbearer(?:\s|\x{a0}|[:=])+(?:\\?["'])?)([A-Za-z0-9._~+/-]{8,}=*)`)
 	vaultToken  = regexp.MustCompile(`\b(?:s|hvs|hvb)\.[A-Za-z0-9]{20,}\b`)
 	awsKey      = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)
 	knownPrefix = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[abp]-[A-Za-z0-9-]{10,})`)
@@ -55,6 +60,8 @@ func maskGroup(s string, re *regexp.Regexp, keep func(string) bool) string {
 }
 
 func Redact(s string) string {
+	s = maskGroup(s, bearer, secretLike)
+	s = authSplit.ReplaceAllString(s, "${1}"+masked)
 	s = authHeader.ReplaceAllString(s, "${1}"+masked)
 	s = maskGroup(s, keyValue, func(v string) bool { return !isNumber(v) && !strings.HasPrefix(v, "/") })
 	s = mysqlPass.ReplaceAllString(s, "${1}"+masked)
@@ -62,7 +69,6 @@ func Redact(s string) string {
 	s = maskGroup(s, passwordArg, secretLike)
 	s = maskGroup(s, userPass, func(v string) bool { return !isNumber(v) })
 	s = urlCreds.ReplaceAllString(s, "${1}"+masked+"@")
-	s = maskGroup(s, bearer, secretLike)
 	s = awsKey.ReplaceAllString(s, masked)
 	s = vaultToken.ReplaceAllString(s, masked)
 	s = knownPrefix.ReplaceAllString(s, masked)
