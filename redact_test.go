@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestRedact(t *testing.T) {
 	cases := map[string]string{
@@ -53,5 +56,46 @@ func TestRedact(t *testing.T) {
 		if got := Redact(in); got != want {
 			t.Errorf("Redact(%q)\n got %q\nwant %q", in, got, want)
 		}
+	}
+}
+
+// Each shape must hide "S3cr3t", even when the context (shell quotes, JSON, heredoc,
+// concatenation) splits the value into pieces.
+func TestRedactHidesSecret(t *testing.T) {
+	cases := []struct{ name, in string }{
+		{"quote after colon, double", `http example.org Authorization:"Basic S3cr3t"`},
+		{"quote after colon, single", `http example.org Authorization:'Token S3cr3t'`},
+		{"json header", `curl -d '{"Authorization": "Basic S3cr3t"}' https://x`},
+		{"escaped json header", `curl -d "{\"Authorization\": \"Basic S3cr3t\"}" https://x`},
+		{"escaped quotes around value", `curl -H "Authorization: Basic \"S3cr3t\"" https://x`},
+		{"scheme outside the list", `curl -H "X-Authorization: ApiKey S3cr3t" https://x`},
+		{"aws signature", `curl -H "Proxy-Authorization: AWS4-HMAC-SHA256 Credential=a, Signature=S3cr3t" https://x`},
+		{"digest response", `curl -H "X-Authorization: Digest username=\"a\", response=\"S3cr3t\"" https://x`},
+		{"escaped spaces", `curl -H Authorization:\ ApiKey\ S3cr3t https://x`},
+		{"unquoted header, quoted bearer", `curl -H Authorization: Bearer "S3cr3t" https://x`},
+		{"unquoted header, quoted basic", `curl -H Authorization: Basic 'S3cr3t' https://x`},
+		{"token=\"S\"", `curl -H Authorization: Token token="S3cr3t" https://x`},
+		{"shell concatenation", `curl -H "Authorization: Bearer "S3cr3t https://x`},
+		{"token on the next line", "curl -H 'Authorization: Basic\nS3cr3t' https://x"},
+		{"python concatenation", `h = {"Authorization": 'Basic ' + 'S3cr3t'}`},
+		{"quoted long bearer", `curl -H 'Authorization: Bearer "S3cr3tS3cr3t"' https://x`},
+		{"bearer=", `echo bearer=S3cr3tS3cr3t`},
+		{"bearer:", `echo bearer:S3cr3tS3cr3t`},
+		{"bearer before key=value", `echo Bearer S3cr3tS3cr3t`},
+		{"non-breaking space", "echo Bearer S3cr3tS3cr3t"},
+		{"TOKEN=\"Bearer S\"", `export TOKEN="Bearer S3cr3tS3cr3t"`},
+		{"quoted bearer", `echo Bearer "S3cr3tS3cr3t"`},
+		{"Authorization=", `curl --header Authorization=Basic S3cr3t https://x`},
+		{"Authorization= quoted", `export HDR="Authorization=Bearer S3cr3tS3cr3t"`},
+		{"escaped crlf", "printf 'a\\r\\nAuthorization: Basic S3cr3t\\r\\n'"},
+		{"heredoc", "cat <<EOF\nAuthorization: Basic S3cr3t\nEOF"},
+		{"wget escaped", `wget --header=Authorization:\ Bearer\ S3cr3t https://x`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Redact(tc.in); strings.Contains(got, "S3cr3t") {
+				t.Errorf("Redact(%q) leaves the secret: %q", tc.in, got)
+			}
+		})
 	}
 }
